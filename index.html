@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>AI产业链日报</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;background:#0f1117;color:#e0e0e0;min-height:100vh}
+.header{position:sticky;top:0;z-index:100;background:linear-gradient(135deg,#1a1d2e,#252840);padding:12px 16px;border-bottom:1px solid #2a2d3a}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.header h1{font-size:20px;background:linear-gradient(90deg,#4fc3f7,#7c4dff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header-date{font-size:12px;color:#666}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.stat{background:#1e2130;border-radius:6px;padding:4px 10px;font-size:11px;color:#999;border:1px solid #2a2d3a}
+.stat span{color:#4fc3f7;font-weight:bold}
+.filter-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.filter-bar::-webkit-scrollbar{display:none}
+.filter-tag{flex-shrink:0;padding:6px 14px;border-radius:16px;font-size:12px;border:1px solid #2a2d3a;background:#1e2130;color:#999;cursor:pointer;white-space:nowrap;transition:all .2s}
+.filter-tag.active{background:rgba(79,195,247,.15);border-color:#4fc3f7;color:#4fc3f7}
+.filter-tag.all{font-weight:bold}
+.search-box{margin:0 16px;position:relative}
+.search-box input{width:100%;padding:10px 14px 10px 36px;border-radius:20px;border:1px solid #2a2d3a;background:#1e2130;color:#e0e0e0;font-size:14px;outline:none;transition:border .2s}
+.search-box input:focus{border-color:#4fc3f7}
+.search-box::before{content:'🔍';position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px}
+.content{padding:12px 16px}
+.loading{display:flex;flex-direction:column;align-items:center;padding:60px 0;color:#666}
+.spinner{width:36px;height:36px;border:3px solid #2a2d3a;border-top-color:#4fc3f7;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.news-card{background:#1a1d2e;border-radius:12px;padding:14px;margin-bottom:10px;border:1px solid #252840;transition:border .2s;cursor:pointer}
+.news-card:active{border-color:#3a3d50}
+.news-card.report{border-left:3px solid #ff6e40}
+.news-card.policy{border-left:3px solid #66bb6a}
+.news-card.upstream{border-left:3px solid #42a5f5}
+.news-card.midstream{border-left:3px solid #ab47bc}
+.news-card.downstream{border-left:3px solid #26c6da}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.card-source{font-size:11px;padding:2px 8px;border-radius:10px;background:rgba(79,195,247,.1);color:#4fc3f7;flex-shrink:0;margin-left:8px}
+.card-source.research{background:rgba(255,110,64,.1);color:#ff6e40}
+.card-source.policy-src{background:rgba(102,187,106,.1);color:#66bb6a}
+.card-title{font-size:15px;font-weight:600;line-height:1.5;color:#e8e8e8;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-summary{font-size:12px;color:#888;line-height:1.6;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-footer{display:flex;justify-content:space-between;align-items:center}
+.card-tags{display:flex;gap:4px;flex-wrap:wrap}
+.card-tag{font-size:10px;padding:2px 6px;border-radius:4px;background:#252840;color:#777}
+.card-time{font-size:11px;color:#555;flex-shrink:0;margin-left:8px}
+.empty{text-align:center;padding:80px 0;color:#555}
+.empty-icon{font-size:48px;margin-bottom:12px}
+.no-more{text-align:center;padding:20px;color:#444;font-size:12px}
+.refresh-btn{position:fixed;bottom:20px;right:20px;width:48px;height:48px;border-radius:50%;background:#4fc3f7;border:none;color:#0f1117;font-size:20px;cursor:pointer;box-shadow:0 4px 16px rgba(79,195,247,.3);z-index:50;transition:transform .2s}
+.refresh-btn:active{transform:scale(.9)}
+.refresh-btn.loading-refresh{animation:spin 1s linear infinite}
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 24px;border-radius:20px;font-size:13px;z-index:200;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <h1>🤖 AI产业链日报</h1>
+    <div class="header-date" id="headerDate"></div>
+  </div>
+  <div class="stats" id="statsBar"></div>
+  <div class="filter-bar" id="filterBar">
+    <div class="filter-tag all active" data-cat="all">全部</div>
+    <div class="filter-tag" data-cat="upstream">🔵 上游·算力芯片</div>
+    <div class="filter-tag" data-cat="midstream">🟣 中游·模型平台</div>
+    <div class="filter-tag" data-cat="downstream">🔷 下游·AI应用</div>
+    <div class="filter-tag" data-cat="report">📊 券商研报</div>
+    <div class="filter-tag" data-cat="policy">🟢 政策监管</div>
+  </div>
+</div>
+
+<div class="search-box">
+  <input type="text" id="searchInput" placeholder="搜索关键词（公司名、技术、概念...）">
+</div>
+
+<div class="content" id="content">
+  <div class="loading">
+    <div class="spinner"></div>
+    <div>正在拉取AI产业链资讯...</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<button class="refresh-btn" id="refreshBtn" title="刷新">↻</button>
+
+<script>
+// ================ 配置 ================
+const RSS_SOURCES = [
+  // AI专业媒体
+  {name:'机器之心', url:'https://rsshub.app/jiqizhixin', cat:'midstream', weight:8, type:'media'},
+  {name:'量子位', url:'https://rsshub.app/qbitai', cat:'midstream', weight:8, type:'media'},
+  {name:'36氪·AI', url:'https://rsshub.app/36kr/search/人工智能', cat:'downstream', weight:7, type:'media'},
+  {name:'新智元', url:'https://rsshub.app/sohu/mp/330430', cat:'midstream', weight:7, type:'media'},
+  // 科技综合
+  {name:'虎嗅', url:'https://rsshub.app/huxiu', cat:'downstream', weight:5, type:'tech'},
+  {name:'爱范儿', url:'https://rsshub.app/ifanr/app', cat:'downstream', weight:5, type:'tech'},
+  {name:'极客公园', url:'https://rsshub.app/geekpark/breakingnews', cat:'downstream', weight:6, type:'tech'},
+  // 券商研报
+  {name:'东方财富·AI研报', url:'https://rsshub.app/eastmoney/search/人工智能', cat:'report', weight:10, type:'research'},
+  {name:'同花顺·AI', url:'https://rsshub.app/10jqka/report/人工智能', cat:'report', weight:9, type:'research'},
+  // 政策
+  {name:'工信部', url:'https://rsshub.app/gov/miit', cat:'policy', weight:9, type:'policy-src'},
+  // 国际
+  {name:'TechCrunch AI', url:'https://rsshub.app/techcrunch/category/artificial-intelligence', cat:'midstream', weight:6, type:'global'},
+  {name:'The Verge AI', url:'https://rsshub.app/theverge/ai-artificial-intelligence', cat:'downstream', weight:5, type:'global'},
+];
+
+const CORS_PROXIES = [
+  (url) => `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(url)}`,
+  (url) => `https://rsshub.app${new URL(url).pathname}?mode=json`,
+];
+
+const CACHE_KEY = 'ai_news_cache';
+const CACHE_TIME_KEY = 'ai_news_cache_time';
+const MAX_ITEMS = 100;
+const CACHE_TTL = 4 * 60 * 60 * 1000; // 4 hours
+
+// 关键词分类（用于自动分类）
+const CATEGORY_KEYWORDS = {
+  upstream: ['芯片','GPU','算力','服务器','光模块','CPO','HBM','存储','半导体','英伟达','NVIDIA','AMD','Intel','台积电','中芯国际','寒武纪','海光','景嘉微','PCB','散热','液冷','数据中心','光通信','交换机','铜缆','硅光'],
+  midstream: ['大模型','LLM','GPT','Claude','Gemini','文心一言','通义千问','混元','DeepSeek','MoE','Transformer','训练','推理','微调','RLHF','向量数据库','RAG','开源模型','Foundation Model','预训练','对齐','Agent','智能体'],
+  downstream: ['应用','Copilot','AI搜索','AI编程','AI医疗','AI教育','AI金融','自动驾驶','机器人','人形机器人','Sora','AI视频','AI音乐','AI设计','AI客服','手机AI','AIPC','可穿戴','智能眼镜','AI眼镜','AI手机'],
+  policy: ['政策','监管','法规','工信部','网信办','发改委','人工智能法','数据安全','算法备案','大模型备案','安全评估','伦理','隐私','标准','新基建','算力券','补贴'],
+  report: ['研报','买入','增持','目标价','业绩','Q1','Q2','Q3','Q4','年报','半年报','利润','营收','EPS','PE估值','投资评级','行业深度','赛道','景气度','渗透率']
+};
+
+// ================ 工具函数 ================
+function classifyItem(title, summary, sourceCat) {
+  const text = (title + ' ' + summary).toLowerCase();
+  const scores = {};
+  Object.entries(CATEGORY_KEYWORDS).forEach(([cat, keywords]) => {
+    scores[cat] = keywords.filter(kw => text.includes(kw.toLowerCase())).length;
+  });
+  // 如果来源已有分类且文本匹配不够，用来源分类
+  const bestCat = Object.entries(scores).sort((a,b) => b[1] - a[1])[0];
+  if (bestCat[1] >= 2) return bestCat[0];
+  if (sourceCat === 'report') return 'report';
+  if (sourceCat === 'policy') return 'policy';
+  if (bestCat[1] >= 1) return bestCat[0];
+  return sourceCat === 'report' ? 'report' : sourceCat === 'policy' ? 'policy' : 'downstream';
+}
+
+function timeAgo(dateStr) {
+  const now = new Date();
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '';
+  const diff = now - d;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return '刚刚';
+  if (mins < 60) return mins + '分钟前';
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return hours + '小时前';
+  const days = Math.floor(hours / 24);
+  if (days < 7) return days + '天前';
+  return d.toLocaleDateString('zh-CN');
+}
+
+function stripHtml(html) {
+  const t = document.createElement('div');
+  t.innerHTML = html;
+  return t.textContent || t.innerText || '';
+}
+
+async function fetchRSS(source) {
+  for (const proxyFn of CORS_PROXIES) {
+    try {
+      const proxyUrl = proxyFn(source.url);
+      const resp = await fetch(proxyUrl, { signal: AbortSignal.timeout(10000) });
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      if (data.items) {
+        // rss2json format
+        return data.items.map(item => ({
+          title: stripHtml(item.title),
+          link: item.link,
+          summary: stripHtml(item.description || item.content || '').slice(0, 300),
+          pubDate: item.pubDate,
+          source: source.name,
+          sourceCat: source.cat,
+          sourceType: source.type,
+          sourceWeight: source.weight
+        }));
+      }
+      if (data.data && data.data.items) {
+        // alternate format
+        return data.data.items.map(item => ({
+          title: stripHtml(item.title),
+          link: item.link || item.url,
+          summary: stripHtml(item.description || item.content_html || '').slice(0, 300),
+          pubDate: item.pubDate || item.date_published,
+          source: source.name,
+          sourceCat: source.cat,
+          sourceType: source.type,
+          sourceWeight: source.weight
+        }));
+      }
+    } catch(e) { continue; }
+  }
+  return [];
+}
+
+async function fetchDirectRSS(source) {
+  try {
+    const resp = await fetch(source.url, { signal: AbortSignal.timeout(8000) });
+    if (!resp.ok) return [];
+    const xml = await resp.text();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'text/xml');
+    const items = doc.querySelectorAll('item, entry');
+    return Array.from(items).slice(0, 30).map(item => ({
+      title: item.querySelector('title')?.textContent || '',
+      link: item.querySelector('link')?.textContent || item.querySelector('link')?.getAttribute('href') || '',
+      summary: (item.querySelector('description')?.textContent || item.querySelector('summary')?.textContent || '').slice(0, 300),
+      pubDate: item.querySelector('pubDate')?.textContent || item.querySelector('published')?.textContent || item.querySelector('updated')?.textContent || new Date().toISOString(),
+      source: source.name,
+      sourceCat: source.cat,
+      sourceType: source.type,
+      sourceWeight: source.weight
+    }));
+  } catch(e) { return []; }
+}
+
+async function fetchAllSources(progressCb) {
+  const allItems = [];
+  const results = await Promise.allSettled(
+    RSS_SOURCES.map(async (source, i) => {
+      let items = await fetchRSS(source);
+      if (items.length === 0) {
+        items = await fetchDirectRSS(source);
+      }
+      if (progressCb) progressCb(i + 1, RSS_SOURCES.length, source.name, items.length);
+      return items;
+    })
+  );
+  results.forEach(r => {
+    if (r.status === 'fulfilled') allItems.push(...r.value);
+  });
+  return allItems;
+}
+
+function deduplicate(items) {
+  const seen = new Set();
+  return items.filter(item => {
+    const key = item.title.slice(0, 30);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function rankAndSort(items) {
+  return items.map(item => {
+    let score = item.sourceWeight * 10;
+    const hoursAgo = (Date.now() - new Date(item.pubDate).getTime()) / 3600000;
+    if (!isNaN(hoursAgo) && hoursAgo >= 0) score -= hoursAgo * 2;
+    const cat = classifyItem(item.title, item.summary, item.sourceCat);
+    return { ...item, category: cat, score };
+  }).sort((a, b) => b.score - a.score);
+}
+
+// ================ UI ================
+let allNews = [];
+let currentFilter = 'all';
+let displayCount = 0;
+const PAGE_SIZE = 30;
+
+function renderStats() {
+  const cats = { upstream:0, midstream:0, downstream:0, report:0, policy:0 };
+  allNews.forEach(n => { if (cats[n.category] !== undefined) cats[n.category]++ });
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat">今日抓取 <span>${allNews.length}</span> 条</div>
+    <div class="stat">上游 <span>${cats.upstream}</span></div>
+    <div class="stat">中游 <span>${cats.midstream}</span></div>
+    <div class="stat">下游 <span>${cats.downstream}</span></div>
+    <div class="stat">研报 <span>${cats.report}</span></div>
+    <div class="stat">政策 <span>${cats.policy}</span></div>
+  `;
+}
+
+function renderNews(append) {
+  const container = document.getElementById('content');
+  let filtered = currentFilter === 'all' ? allNews : allNews.filter(n => n.category === currentFilter);
+
+  const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
+  if (searchTerm) {
+    filtered = filtered.filter(n =>
+      n.title.toLowerCase().includes(searchTerm) ||
+      n.summary.toLowerCase().includes(searchTerm) ||
+      n.source.toLowerCase().includes(searchTerm)
+    );
+  }
+
+  const showing = filtered.slice(0, append ? displayCount + PAGE_SIZE : PAGE_SIZE);
+  displayCount = showing.length;
+
+  if (!append || displayCount <= PAGE_SIZE) container.innerHTML = '';
+
+  if (showing.length === 0) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><div>暂无匹配的资讯</div><div style="font-size:12px;color:#555;margin-top:4px">尝试更换筛选条件或稍后刷新</div></div>';
+    return;
+  }
+
+  const startIdx = append ? displayCount - showing.length : 0;
+  showing.slice(startIdx).forEach(n => {
+    const card = document.createElement('div');
+    card.className = `news-card ${n.category}`;
+    card.onclick = () => { if (n.link) window.open(n.link, '_blank'); };
+    const srcClass = n.sourceType === 'research' ? 'research' : n.sourceType === 'policy-src' ? 'policy-src' : '';
+    card.innerHTML = `
+      <div class="card-header">
+        <span style="font-size:11px;color:#777">${n.source}</span>
+        <span class="card-source ${srcClass}">${n.sourceType === 'research' ? '研报' : n.sourceType === 'policy-src' ? '政策' : '媒体'}</span>
+      </div>
+      <div class="card-title">${n.title}</div>
+      ${n.summary ? `<div class="card-summary">${n.summary}</div>` : ''}
+      <div class="card-footer">
+        <div class="card-tags">
+          <span class="card-tag">${({upstream:'上游·算力',midstream:'中游·模型',downstream:'下游·应用',report:'券商研报',policy:'政策监管'})[n.category]}</span>
+        </div>
+        <span class="card-time">${timeAgo(n.pubDate)}</span>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+
+  if (showing.length < filtered.length) {
+    const more = document.createElement('div');
+    more.className = 'no-more';
+    more.textContent = `显示 ${showing.length} / ${filtered.length} 条，下滑加载更多`;
+    more.style.cursor = 'pointer';
+    more.onclick = () => renderNews(true);
+    container.appendChild(more);
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+async function refresh() {
+  const content = document.getElementById('content');
+  content.innerHTML = '<div class="loading"><div class="spinner"></div><div>正在拉取AI产业链资讯...</div></div>';
+  document.getElementById('refreshBtn').classList.add('loading-refresh');
+
+  const progress = [];
+  const items = await fetchAllSources((done, total, name, count) => {
+    progress.push(`${name}:${count}条`);
+  });
+
+  document.getElementById('refreshBtn').classList.remove('loading-refresh');
+  const unique = deduplicate(items);
+  allNews = rankAndSort(unique).slice(0, MAX_ITEMS);
+
+  if (allNews.length > 0) {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(allNews));
+    localStorage.setItem(CACHE_TIME_KEY, Date.now().toString());
+  }
+
+  displayCount = 0;
+  document.getElementById('headerDate').textContent = new Date().toLocaleDateString('zh-CN', {weekday:'short',month:'short',day:'numeric'});
+  renderStats();
+  renderNews(false);
+  showToast(`已更新 ${allNews.length} 条资讯 (${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})})`);
+}
+
+function loadCache() {
+  const cached = localStorage.getItem(CACHE_KEY);
+  const cacheTime = localStorage.getItem(CACHE_TIME_KEY);
+  if (cached && cacheTime && Date.now() - parseInt(cacheTime) < CACHE_TTL) {
+    try {
+      allNews = JSON.parse(cached);
+      document.getElementById('headerDate').textContent = new Date().toLocaleDateString('zh-CN', {weekday:'short',month:'short',day:'numeric'});
+      renderStats();
+      renderNews(false);
+      showToast('显示缓存数据 · ' + new Date(parseInt(cacheTime)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}));
+      return true;
+    } catch(e) {}
+  }
+  return false;
+}
+
+function handleScroll() {
+  const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
+  if (scrollHeight - scrollTop - clientHeight < 200) {
+    renderNews(true);
+  }
+}
+
+// ================ 事件绑定 ================
+document.getElementById('filterBar').addEventListener('click', e => {
+  const tag = e.target.closest('.filter-tag');
+  if (!tag) return;
+  document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+  tag.classList.add('active');
+  currentFilter = tag.dataset.cat;
+  displayCount = 0;
+  renderNews(false);
+});
+
+let searchTimer;
+document.getElementById('searchInput').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { displayCount = 0; renderNews(false); }, 300);
+});
+
+document.getElementById('refreshBtn').addEventListener('click', refresh);
+window.addEventListener('scroll', handleScroll, { passive: true });
+
+// ================ 初始化 ================
+document.getElementById('headerDate').textContent = new Date().toLocaleDateString('zh-CN', {weekday:'short',month:'short',day:'numeric'});
+
+if (!loadCache()) {
+  refresh();
+}
+</script>
+</body>
+</html>
